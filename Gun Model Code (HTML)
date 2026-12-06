@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>5.56 M4 Carbine — Low-Poly 3D Inspection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Import Map for Three.js ES Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-dark: #090b0e;
+      --panel-bg: rgba(15, 18, 24, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.11);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-primary);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* SVG Overlay for Exploded View Leader Lines */
+    #callout-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #callout-labels {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .callout-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(11, 14, 19, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: #e2e8f0;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .callout-tag .idx {
+      color: var(--accent-cyan);
+      font-weight: 700;
+      font-size: 10px;
+    }
+
+    /* Top HUD Header */
+    .hud-header {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .spec-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .spec-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .spec-card h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .spec-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .spec-meta span b {
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* Camera View Presets */
+    .cam-presets {
+      pointer-events: auto;
+      display: flex;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 6px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .cam-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .cam-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .cam-btn.active {
+      color: #fff;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    /* Bottom Control Dock */
+    .control-dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 8px 10px;
+      border-radius: 14px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.1s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-fire {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(245, 158, 11, 0.2));
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.18);
+    }
+
+    .btn-fire:hover {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.38), rgba(245, 158, 11, 0.3));
+      border-color: #f87171;
+      color: #ffffff;
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-explode {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+    }
+
+    .btn-explode:hover {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .btn-explode.active {
+      background: rgba(56, 189, 248, 0.3);
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-selector {
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      min-width: 118px;
+    }
+
+    .btn-selector:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .controls-hint {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.72);
+      pointer-events: none;
+      z-index: 8;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 6px 14px;
+      border-radius: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 20;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 680px) {
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+      }
+      .spec-card {
+        padding: 9px 12px;
+      }
+      .spec-card h1 {
+        font-size: 13px;
+      }
+      .spec-meta {
+        font-size: 10px;
+        gap: 6px;
+      }
+      .controls-hint {
+        display: none;
+      }
+      .control-dock {
+        bottom: 12px;
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .btn {
+        padding: 8px 11px;
+        font-size: 11px;
+      }
+      .divider {
+        display: none;
+      }
+      .callout-tag {
+        font-size: 9.5px;
+        padding: 3px 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <!-- SVG Overlay for Exploded View Leader Lines -->
+  <svg id="callout-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="callout-labels"></div>
+
+  <!-- Top HUD -->
+  <div class="hud-header">
+    <div class="spec-card">
+      <div class="spec-title-row">
+        <span class="status-dot"></span>
+        <h1>M4A1 / M4 Carbine — Low-Poly 5.56×45mm</h1>
+      </div>
+      <div class="spec-meta">
+        <span>STYLE: <b>LOW-POLY FACETED</b></span>
+        <span>SHADING: <b>FLAT NORMALS</b></span>
+        <span>SCALE: <b>1:1 PROCEDURAL</b></span>
+        <span>ROUNDS: <b id="ammo-counter">30 / 30</b></span>
+      </div>
+    </div>
+
+    <div class="cam-presets" role="group" aria-label="Camera Presets">
+      <button class="cam-btn active" data-cam="overview">3/4 STUDIO</button>
+      <button class="cam-btn" data-cam="receiver">RECEIVER</button>
+      <button class="cam-btn" data-cam="ads">OPTIC ADS</button>
+      <button class="cam-btn" data-cam="right">EJECTION</button>
+    </div>
+  </div>
+
+  <div id="toast">SELECTOR ON SAFE — SWITCH TO SEMI OR BURST</div>
+
+  <div class="controls-hint">DRAG TO ORBIT · SCROLL TO ZOOM · RIGHT-DRAG TO PAN · [SPACE] TO FIRE</div>
+
+  <!-- Bottom Control Bar -->
+  <div class="control-dock">
+    <button id="btn-selector" class="btn btn-selector" title="Cycle Fire Selector">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 12L16 8"/>
+      </svg>
+      <span id="selector-label">MODE: SEMI</span>
+    </button>
+
+    <button id="btn-fire" class="btn btn-fire" title="Fire Weapon (Spacebar)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </svg>
+      <span>FIRE</span>
+    </button>
+
+    <div class="divider"></div>
+
+    <button id="btn-explode" class="btn btn-explode" title="Explode / Assemble Components">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+        <line x1="12" y1="22.08" x2="12" y2="12"/>
+      </svg>
+      <span id="explode-label">DISASSEMBLE</span>
+    </button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+
+    /**
+     * =========================================================================
+     * COORDINATE SYSTEM & REAL-WORLD REFERENCE ANCHORS (UNITS: METERS)
+     * =========================================================================
+     * +X : Forward (toward muzzle)
+     * -X : Rearward (toward buttstock)
+     * +Y : Upward (toward top Picatinny rail & optic)
+     * -Y : Downward (toward pistol grip & STANAG magazine)
+     * +Z : Right side of firearm (ejection port, forward assist, brass deflector)
+     * -Z : Left side of firearm (selector switch, bolt catch)
+     *
+     * Converted to an authentic Low-Poly aesthetic:
+     * - Low segment counts on cylinders/cones/tubes/toruses
+     * - Non-indexed geometries with flatShading: true for crisp polygon facets
+     * - Extrusions with 0 bevel segments and coarse curve steps
+     */
+    const REF = {
+      BORE_Y: 0.0,
+      RAIL_TOP_Y: 0.036,
+      RECEIVER_JUNCTION_X: 0.0,
+      RECEIVER_REAR_X: -0.195,
+      RECEIVER_SPLIT_Y: -0.014,
+      MAGWELL_CENTER_X: -0.042,
+      MAGWELL_BOTTOM_Y: -0.068,
+      GRIP_MOUNT_X: -0.145,
+      GRIP_MOUNT_Y: -0.056,
+      SELECTOR_X: -0.132,
+      SELECTOR_Y: -0.034,
+      EJECTION_PORT_X: -0.048,
+      EJECTION_PORT_Y: 0.004,
+      EJECTION_PORT_Z: 0.017,
+      HANDGUARD_START_X: 0.008,
+      HANDGUARD_END_X: 0.205,
+      BARREL_MUZZLE_X: 0.448,
+      FLASH_HIDER_TIP_X: 0.495,
+      FLOOR_Y: -0.34
+    };
+
+    // =========================================================================
+    // 1. SCENE, RENDERER, CAMERA & STUDIO LIGHTING SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090b0e);
+    scene.fog = new THREE.FogExp2(0x090b0e, 0.34);
+
+    const camera = new THREE.PerspectiveCamera(
+      36,
+      window.innerWidth / window.innerHeight,
+      0.01,
+      20
+    );
+    camera.position.set(0.24, 0.16, 0.86);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 0.14;
+    controls.maxDistance = 2.4;
+    controls.target.set(0.03, -0.02, 0.0);
+    controls.update();
+
+    // Procedural Studio Environment Map for Crisp Faceted Edge Highlights
+    function createStudioEnvMap() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x07090c);
+
+      const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 0.32),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      strip.position.set(0, 2.2, 0.1);
+      strip.rotation.x = Math.PI / 2;
+      envScene.add(strip);
+
+      const coolCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.5, 0.9),
+        new THREE.MeshBasicMaterial({ color: 0x4b7bb5, side: THREE.DoubleSide })
+      );
+      coolCard.position.set(-0.3, 0.5, -2.2);
+      envScene.add(coolCard);
+
+      const warmCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 0.7),
+        new THREE.MeshBasicMaterial({ color: 0x5c4d3c, side: THREE.DoubleSide })
+      );
+      warmCard.position.set(1.2, -0.3, 2.1);
+      warmCard.rotation.y = Math.PI;
+      envScene.add(warmCard);
+
+      const rt = pmrem.fromScene(envScene, 0.03);
+      pmrem.dispose();
+      return rt.texture;
+    }
+    scene.environment = createStudioEnvMap();
+    scene.environmentIntensity = 0.85;
+
+    // Studio Lighting Rig
+    RectAreaLightUniformsLib.init();
+
+    const stripLight = new THREE.RectAreaLight(0xf8fafc, 7.5, 1.35, 0.11);
+    stripLight.position.set(0.06, 0.68, 0.03);
+    stripLight.lookAt(0.06, 0, 0);
+    scene.add(stripLight);
+
+    const softboxMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.014, 0.11),
+      new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+    );
+    softboxMesh.position.set(0.06, 0.70, 0.03);
+    scene.add(softboxMesh);
+
+    const softboxHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(1.40, 0.035, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.7, metalness: 0.5, flatShading: true })
+    );
+    softboxHousing.position.set(0.06, 0.72, 0.03);
+    scene.add(softboxHousing);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+    keyLight.position.set(0.15, 1.35, 0.48);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.2;
+    keyLight.shadow.camera.far = 3.0;
+    const d = 0.65;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.008;
+    scene.add(keyLight);
+
+    const rimLightCool = new THREE.DirectionalLight(0x7dd3fc, 1.65);
+    rimLightCool.position.set(-0.6, 0.45, -0.95);
+    scene.add(rimLightCool);
+
+    const rimLightWarm = new THREE.DirectionalLight(0xfde68a, 0.7);
+    rimLightWarm.position.set(0.85, -0.15, 0.85);
+    scene.add(rimLightWarm);
+
+    const hemiLight = new THREE.HemisphereLight(0x334155, 0x090b0e, 0.58);
+    scene.add(hemiLight);
+
+    // Low-Poly Faceted Studio Floor
+    const floorGeo = new THREE.PlaneGeometry(8, 8, 12, 12).toNonIndexed();
+    floorGeo.computeVertexNormals();
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0c0e12,
+      roughness: 0.62,
+      metalness: 0.15,
+      flatShading: true
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = REF.FLOOR_Y;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(2.4, 24, 0x1e293b, 0x131720);
+    gridHelper.position.y = REF.FLOOR_Y + 0.0005;
+    scene.add(gridHelper);
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURES (MARKINGS, RAIL NUMBERS & OPTIC RETICLE)
+    // =========================================================================
+    function createSelectorMarkingTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 512, 256);
+
+      ctx.fillStyle = 'rgba(215, 224, 235, 0.88)';
+      ctx.font = '700 32px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.fillText('SAFE', 115, 165);
+      ctx.fillText('SEMI', 256, 62);
+      ctx.fillText('BURST', 398, 165);
+
+      ctx.fillRect(168, 162, 14, 5);
+      ctx.fillRect(253, 92, 6, 14);
+      ctx.fillRect(326, 162, 14, 5);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createMagwellMarkingTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 512, 256);
+
+      ctx.strokeStyle = 'rgba(200, 210, 222, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 24, 464, 208);
+
+      ctx.fillStyle = 'rgba(210, 220, 232, 0.78)';
+      ctx.font = '700 28px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('M4A1 CARBINE', 256, 92);
+      ctx.font = '500 22px "JetBrains Mono", monospace';
+      ctx.fillText('CAL. 5.56 MM NATO', 256, 138);
+      ctx.font = '400 18px "JetBrains Mono", monospace';
+      ctx.fillText('SER. W8492014', 256, 182);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createRailNumbersTexture(startNum = 14, endNum = 28) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 1024, 128);
+
+      const count = endNum - startNum + 1;
+      const step = 1024 / count;
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.font = '700 26px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < count; i++) {
+        const label = `R${startNum + i}`;
+        const x = (i + 0.5) * step;
+        ctx.fillText(label, x, 64);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createReticleTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+
+      const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 55);
+      glow.addColorStop(0, 'rgba(255, 40, 40, 0.95)');
+      glow.addColorStop(0.25, 'rgba(255, 20, 20, 0.45)');
+      glow.addColorStop(1, 'rgba(255, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 55, 55, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 48); ctx.lineTo(cx, cy - 35);
+      ctx.moveTo(cx, cy + 48); ctx.lineTo(cx, cy + 35);
+      ctx.moveTo(cx - 48, cy); ctx.lineTo(cx - 35, cy);
+      ctx.moveTo(cx + 48, cy); ctx.lineTo(cx + 35, cy);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // =========================================================================
+    // 3. LOW-POLY FLAT-SHADED PBR MATERIALS & GEOMETRY FACET HELPER
+    // =========================================================================
+
+    /**
+     * Converts any BufferGeometry into non-indexed flat-shaded triangles so every
+     * low-poly facet catches crisp studio highlights independently.
+     */
+    function facetize(geo) {
+      const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
+      nonIdx.computeVertexNormals();
+      return nonIdx;
+    }
+
+    const MAT = {
+      anodizedAluminum: new THREE.MeshStandardMaterial({
+        color: 0x1e2229,
+        roughness: 0.44,
+        metalness: 0.78,
+        flatShading: true
+      }),
+      anodizedDark: new THREE.MeshStandardMaterial({
+        color: 0x15181d,
+        roughness: 0.42,
+        metalness: 0.82,
+        flatShading: true
+      }),
+      parkerizedSteel: new THREE.MeshStandardMaterial({
+        color: 0x262b33,
+        roughness: 0.30,
+        metalness: 0.88,
+        flatShading: true
+      }),
+      boltSteel: new THREE.MeshStandardMaterial({
+        color: 0x414752,
+        roughness: 0.24,
+        metalness: 0.92,
+        flatShading: true
+      }),
+      texturedPolymer: new THREE.MeshStandardMaterial({
+        color: 0x171a1f,
+        roughness: 0.72,
+        metalness: 0.08,
+        flatShading: true
+      }),
+      knurledPolymer: new THREE.MeshStandardMaterial({
+        color: 0x1c2026,
+        roughness: 0.74,
+        metalness: 0.10,
+        flatShading: true
+      }),
+      opticHousing: new THREE.MeshStandardMaterial({
+        color: 0x1a1d23,
+        roughness: 0.34,
+        metalness: 0.84,
+        flatShading: true
+      }),
+      stanagMag: new THREE.MeshStandardMaterial({
+        color: 0x2d323b,
+        roughness: 0.38,
+        metalness: 0.74,
+        flatShading: true
+      }),
+      brass: new THREE.MeshStandardMaterial({
+        color: 0xd4af37,
+        roughness: 0.22,
+        metalness: 0.94,
+        flatShading: true
+      }),
+      copper: new THREE.MeshStandardMaterial({
+        color: 0xb8653b,
+        roughness: 0.26,
+        metalness: 0.90,
+        flatShading: true
+      }),
+      rubber: new THREE.MeshStandardMaterial({
+        color: 0x111215,
+        roughness: 0.88,
+        metalness: 0.02,
+        flatShading: true
+      })
+    };
+
+    function enableShadows(obj) {
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+    }
+
+    // Low-Poly MIL-STD-1913 Picatinny Rail
+    function buildPicatinnyRail(length, material = MAT.anodizedAluminum) {
+      const group = new THREE.Group();
+      const baseHeight = 0.0045;
+      const toothHeight = 0.0042;
+      const width = 0.0212;
+
+      const base = new THREE.Mesh(
+        facetize(new THREE.BoxGeometry(length, baseHeight, width * 0.84)),
+        material
+      );
+      base.position.y = baseHeight / 2;
+      group.add(base);
+
+      const pitch = 0.010;
+      const ribThick = 0.0052;
+      const count = Math.floor(length / pitch);
+      const startX = -((count - 1) * pitch) / 2;
+
+      const ribGeo = facetize(new THREE.BoxGeometry(ribThick, toothHeight, width));
+      for (let i = 0; i < count; i++) {
+        const rib = new THREE.Mesh(ribGeo, material);
+        rib.position.set(startX + i * pitch, baseHeight + toothHeight / 2, 0);
+        group.add(rib);
+      }
+
+      return group;
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL LOW-POLY M4 CARBINE ASSEMBLY (10 NAMED SUB-ASSEMBLIES)
+    // =========================================================================
+    const rifleRoot = new THREE.Group();
+    scene.add(rifleRoot);
+
+    const recoilGroup = new THREE.Group();
+    rifleRoot.add(recoilGroup);
+
+    const parts = {};
+
+    function registerPart(key, label, assembledPos, explodedPos, anchorOffset = new THREE.Vector3()) {
+      const group = new THREE.Group();
+      group.position.copy(assembledPos);
+      recoilGroup.add(group);
+      parts[key] = {
+        key,
+        label,
+        group,
+        assembledPos: assembledPos.clone(),
+        explodedPos: explodedPos.clone(),
+        anchorOffset: anchorOffset.clone()
+      };
+      return group;
+    }
+
+    // -------------------------------------------------------------------------
+    // PART 1: UPPER RECEIVER, FORWARD ASSIST, BRASS DEFLECTOR, DUST COVER & BCG
+    // -------------------------------------------------------------------------
+    const upperGroup = registerPart(
+      'upper',
+      '01 // UPPER RECEIVER & BCG',
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0.075, 0),
+      new THREE.Vector3(-0.08, 0.025, 0)
+    );
+
+    const upperBody = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.195, 0.036, 0.031)),
+      MAT.anodizedAluminum
+    );
+    upperBody.position.set(-0.0975, 0.006, 0);
+    upperGroup.add(upperBody);
+
+    // 8-sided low-poly shoulder along upper receiver
+    const upperShoulder = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0155, 0.0155, 0.195, 8)),
+      MAT.anodizedAluminum
+    );
+    upperShoulder.rotation.z = Math.PI / 2;
+    upperShoulder.position.set(-0.0975, 0.010, 0);
+    upperGroup.add(upperShoulder);
+
+    const upperRail = buildPicatinnyRail(0.192, MAT.anodizedAluminum);
+    upperRail.position.set(-0.096, 0.027, 0);
+    upperGroup.add(upperRail);
+
+    const frontLug = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0055, 0.0055, 0.014, 8)),
+      MAT.anodizedAluminum
+    );
+    frontLug.rotation.x = Math.PI / 2;
+    frontLug.position.set(-0.012, -0.015, 0);
+    upperGroup.add(frontLug);
+
+    const rearLug = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0055, 0.0055, 0.014, 8)),
+      MAT.anodizedAluminum
+    );
+    rearLug.rotation.x = Math.PI / 2;
+    rearLug.position.set(-0.182, -0.015, 0);
+    upperGroup.add(rearLug);
+
+    const portRecess = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.074, 0.017, 0.004)),
+      MAT.anodizedDark
+    );
+    portRecess.position.set(REF.EJECTION_PORT_X, REF.EJECTION_PORT_Y, 0.0142);
+    upperGroup.add(portRecess);
+
+    // Low-poly 8-sided Bolt Carrier Group
+    const boltCarrier = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0115, 0.0115, 0.072, 8)),
+      MAT.boltSteel
+    );
+    boltCarrier.rotation.z = Math.PI / 2;
+    boltCarrier.position.set(REF.EJECTION_PORT_X, REF.EJECTION_PORT_Y + 0.001, 0.004);
+    upperGroup.add(boltCarrier);
+
+    const bcgCut = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.022, 0.005, 0.003)),
+      MAT.anodizedDark
+    );
+    bcgCut.position.set(0.005, 0, 0.0108);
+    boltCarrier.add(bcgCut);
+
+    // Hinged Dust Cover
+    const dustCoverPivot = new THREE.Group();
+    dustCoverPivot.position.set(REF.EJECTION_PORT_X, REF.EJECTION_PORT_Y - 0.0085, 0.0165);
+    upperGroup.add(dustCoverPivot);
+
+    const dustCoverPlate = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.076, 0.018, 0.0022)),
+      MAT.parkerizedSteel
+    );
+    dustCoverPlate.position.set(0, 0.0085, 0);
+    dustCoverPivot.add(dustCoverPlate);
+
+    const dustCoverHinge = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0018, 0.0018, 0.082, 6)),
+      MAT.parkerizedSteel
+    );
+    dustCoverHinge.rotation.z = Math.PI / 2;
+    dustCoverPivot.add(dustCoverHinge);
+
+    // Low-poly Brass Deflector (no bevels)
+    const deflectorShape = new THREE.Shape();
+    deflectorShape.moveTo(0, 0);
+    deflectorShape.lineTo(0.016, 0);
+    deflectorShape.lineTo(0.005, 0.016);
+    deflectorShape.lineTo(-0.004, 0.016);
+    deflectorShape.closePath();
+
+    const brassDeflector = new THREE.Mesh(
+      facetize(new THREE.ExtrudeGeometry(deflectorShape, { depth: 0.018, bevelEnabled: false })),
+      MAT.anodizedAluminum
+    );
+    brassDeflector.rotation.y = Math.PI / 2;
+    brassDeflector.position.set(-0.098, -0.004, 0.014);
+    upperGroup.add(brassDeflector);
+
+    // Forward Assist
+    const faGroup = new THREE.Group();
+    faGroup.position.set(-0.132, 0.003, 0.017);
+    faGroup.rotation.y = 0.38;
+    upperGroup.add(faGroup);
+
+    const faHousing = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0078, 0.0085, 0.032, 8)),
+      MAT.anodizedAluminum
+    );
+    faHousing.rotation.z = Math.PI / 2;
+    faGroup.add(faHousing);
+
+    const faPlunger = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0085, 0.0072, 0.009, 8)),
+      MAT.parkerizedSteel
+    );
+    faPlunger.rotation.z = Math.PI / 2;
+    faPlunger.position.set(-0.019, 0, 0);
+    faGroup.add(faPlunger);
+
+    // -------------------------------------------------------------------------
+    // PART 10: CHARGING HANDLE
+    // -------------------------------------------------------------------------
+    const chargingHandleGroup = registerPart(
+      'chargingHandle',
+      '10 // CHARGING HANDLE',
+      new THREE.Vector3(-0.198, 0.022, 0),
+      new THREE.Vector3(-0.315, 0.095, 0),
+      new THREE.Vector3(-0.005, 0.003, 0)
+    );
+
+    const chShaft = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.145, 0.004, 0.012)),
+      MAT.anodizedDark
+    );
+    chShaft.position.set(0.072, 0, 0);
+    chargingHandleGroup.add(chShaft);
+
+    const chTBar = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.014, 0.009, 0.056)),
+      MAT.anodizedAluminum
+    );
+    chTBar.position.set(-0.004, 0.001, 0);
+    chargingHandleGroup.add(chTBar);
+
+    const chLatch = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.016, 0.008, 0.014)),
+      MAT.parkerizedSteel
+    );
+    chLatch.position.set(-0.005, 0.001, -0.024);
+    chargingHandleGroup.add(chLatch);
+
+    // -------------------------------------------------------------------------
+    // PART 2: LOWER RECEIVER, TRIGGER GROUP, PISTOL GRIP & SELECTOR SWITCH
+    // -------------------------------------------------------------------------
+    const lowerGroup = registerPart(
+      'lower',
+      '02 // LOWER RECEIVER & FCG',
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, -0.075, 0),
+      new THREE.Vector3(-0.12, -0.045, 0)
+    );
+
+    const lowerShape = new THREE.Shape();
+    lowerShape.moveTo(-0.005, -0.012);
+    lowerShape.lineTo(-0.195, -0.012);
+    lowerShape.lineTo(-0.195, -0.045);
+    lowerShape.lineTo(-0.155, -0.056);
+    lowerShape.lineTo(-0.125, -0.056);
+    lowerShape.lineTo(-0.075, -0.046);
+    lowerShape.lineTo(-0.072, -0.072);
+    lowerShape.lineTo(-0.012, -0.068);
+    lowerShape.lineTo(-0.005, -0.025);
+    lowerShape.closePath();
+
+    const lowerMesh = new THREE.Mesh(
+      facetize(new THREE.ExtrudeGeometry(lowerShape, { depth: 0.026, bevelEnabled: false })),
+      MAT.anodizedAluminum
+    );
+    lowerMesh.position.set(0, 0, -0.013);
+    lowerGroup.add(lowerMesh);
+
+    const magwellCollar = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.064, 0.007, 0.032)),
+      MAT.anodizedAluminum
+    );
+    magwellCollar.position.set(REF.MAGWELL_CENTER_X, -0.068, 0);
+    magwellCollar.rotation.z = -0.06;
+    lowerGroup.add(magwellCollar);
+
+    const bufferTower = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.019, 0.019, 0.026, 10)),
+      MAT.anodizedAluminum
+    );
+    bufferTower.rotation.z = Math.PI / 2;
+    bufferTower.position.set(-0.184, -0.004, 0);
+    lowerGroup.add(bufferTower);
+
+    const rollmarkPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.048, 0.024),
+      new THREE.MeshBasicMaterial({
+        map: createMagwellMarkingTexture(),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    rollmarkPlane.rotation.y = Math.PI;
+    rollmarkPlane.position.set(REF.MAGWELL_CENTER_X, -0.045, -0.0149);
+    lowerGroup.add(rollmarkPlane);
+
+    const selectorDecal = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.038, 0.019),
+      new THREE.MeshBasicMaterial({
+        map: createSelectorMarkingTexture(),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    selectorDecal.rotation.y = Math.PI;
+    selectorDecal.position.set(REF.SELECTOR_X, REF.SELECTOR_Y + 0.004, -0.0149);
+    lowerGroup.add(selectorDecal);
+
+    const selectorSwitchGroup = new THREE.Group();
+    selectorSwitchGroup.position.set(REF.SELECTOR_X, REF.SELECTOR_Y, -0.0155);
+    lowerGroup.add(selectorSwitchGroup);
+
+    const selectorDrum = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0065, 0.0065, 0.033, 8)),
+      MAT.parkerizedSteel
+    );
+    selectorDrum.rotation.x = Math.PI / 2;
+    selectorDrum.position.z = 0.0155;
+    selectorSwitchGroup.add(selectorDrum);
+
+    const selectorLever = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.016, 0.0045, 0.0035)),
+      MAT.parkerizedSteel
+    );
+    selectorLever.position.set(-0.006, 0, -0.001);
+    selectorSwitchGroup.add(selectorLever);
+
+    const triggerGuard = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.056, 0.004, 0.011)),
+      MAT.anodizedAluminum
+    );
+    triggerGuard.position.set(-0.100, -0.072, 0);
+    lowerGroup.add(triggerGuard);
+
+    const triggerPivot = new THREE.Group();
+    triggerPivot.position.set(-0.102, -0.048, 0);
+    lowerGroup.add(triggerPivot);
+
+    const triggerCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-0.002, -0.010, 0),
+      new THREE.Vector3(0.003, -0.020, 0)
+    ]);
+    const triggerMesh = new THREE.Mesh(
+      facetize(new THREE.TubeGeometry(triggerCurve, 4, 0.0024, 5, false)),
+      MAT.parkerizedSteel
+    );
+    triggerPivot.add(triggerMesh);
+
+    [-0.012, -0.182].forEach((px) => {
+      const pin = new THREE.Mesh(
+        facetize(new THREE.CylinderGeometry(0.0035, 0.0035, 0.031, 6)),
+        MAT.parkerizedSteel
+      );
+      pin.rotation.x = Math.PI / 2;
+      pin.position.set(px, -0.015, 0);
+      lowerGroup.add(pin);
+    });
+
+    const boltCatch = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.008, 0.022, 0.004)),
+      MAT.parkerizedSteel
+    );
+    boltCatch.position.set(-0.068, -0.024, -0.015);
+    lowerGroup.add(boltCatch);
+
+    const magRelease = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0055, 0.0055, 0.004, 8)),
+      MAT.parkerizedSteel
+    );
+    magRelease.rotation.x = Math.PI / 2;
+    magRelease.position.set(-0.055, -0.036, 0.015);
+    lowerGroup.add(magRelease);
+
+    // Low-poly A2 Pistol Grip
+    const gripGroup = new THREE.Group();
+    gripGroup.position.set(REF.GRIP_MOUNT_X, REF.GRIP_MOUNT_Y, 0);
+    gripGroup.rotation.z = 0.28;
+    lowerGroup.add(gripGroup);
+
+    const gripCore = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.034, 0.098, 0.026)),
+      MAT.texturedPolymer
+    );
+    gripCore.position.set(-0.005, -0.048, 0);
+    gripGroup.add(gripCore);
+
+    [-0.0135, 0.0135].forEach((gz) => {
+      const panel = new THREE.Mesh(
+        facetize(new THREE.BoxGeometry(0.028, 0.078, 0.002)),
+        MAT.knurledPolymer
+      );
+      panel.position.set(-0.005, -0.048, gz);
+      gripGroup.add(panel);
+    });
+
+    const fingerNub = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.004, 0.004, 0.024, 6)),
+      MAT.texturedPolymer
+    );
+    fingerNub.rotation.x = Math.PI / 2;
+    fingerNub.position.set(0.012, -0.042, 0);
+    gripGroup.add(fingerNub);
+
+    // -------------------------------------------------------------------------
+    // PART 3: COLLAPSIBLE 6-POSITION BUTTSTOCK & RIBBED BUFFER TUBE
+    // -------------------------------------------------------------------------
+    const stockGroup = registerPart(
+      'stock',
+      '03 // 6-POS COLLAPSIBLE STOCK',
+      new THREE.Vector3(-0.195, -0.004, 0),
+      new THREE.Vector3(-0.340, -0.004, 0),
+      new THREE.Vector3(-0.09, 0.01, 0)
+    );
+
+    const endPlate = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.004, 0.036, 0.028)),
+      MAT.parkerizedSteel
+    );
+    endPlate.position.set(-0.002, 0, 0);
+    stockGroup.add(endPlate);
+
+    const castleNut = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0185, 0.0185, 0.011, 8)),
+      MAT.parkerizedSteel
+    );
+    castleNut.rotation.z = Math.PI / 2;
+    castleNut.position.set(-0.009, 0, 0);
+    stockGroup.add(castleNut);
+
+    const bufferTube = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0146, 0.0146, 0.175, 8)),
+      MAT.anodizedDark
+    );
+    bufferTube.rotation.z = Math.PI / 2;
+    bufferTube.position.set(-0.088, 0, 0);
+    stockGroup.add(bufferTube);
+
+    const ribTrack = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.145, 0.008, 0.011)),
+      MAT.anodizedDark
+    );
+    ribTrack.position.set(-0.085, -0.015, 0);
+    stockGroup.add(ribTrack);
+
+    for (let i = 0; i < 6; i++) {
+      const notch = new THREE.Mesh(
+        facetize(new THREE.BoxGeometry(0.005, 0.004, 0.012)),
+        MAT.parkerizedSteel
+      );
+      notch.position.set(-0.035 - i * 0.018, -0.019, 0);
+      stockGroup.add(notch);
+    }
+
+    const stockBodyGroup = new THREE.Group();
+    stockBodyGroup.position.set(-0.105, 0, 0);
+    stockGroup.add(stockBodyGroup);
+
+    const stockSleeve = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0185, 0.0195, 0.155, 8)),
+      MAT.texturedPolymer
+    );
+    stockSleeve.rotation.z = Math.PI / 2;
+    stockSleeve.position.set(-0.015, 0.002, 0);
+    stockBodyGroup.add(stockSleeve);
+
+    const stockFrameShape = new THREE.Shape();
+    stockFrameShape.moveTo(0.045, 0.005);
+    stockFrameShape.lineTo(-0.088, 0.012);
+    stockFrameShape.lineTo(-0.092, -0.095);
+    stockFrameShape.lineTo(-0.052, -0.095);
+    stockFrameShape.lineTo(-0.032, -0.032);
+    stockFrameShape.lineTo(0.035, -0.024);
+    stockFrameShape.closePath();
+
+    const stockFrame = new THREE.Mesh(
+      facetize(new THREE.ExtrudeGeometry(stockFrameShape, { depth: 0.026, bevelEnabled: false })),
+      MAT.texturedPolymer
+    );
+    stockFrame.position.set(0, 0, -0.013);
+    stockBodyGroup.add(stockFrame);
+
+    const stockLatch = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.072, 0.014, 0.018)),
+      MAT.texturedPolymer
+    );
+    stockLatch.position.set(-0.008, -0.030, 0);
+    stockLatch.rotation.z = -0.14;
+    stockBodyGroup.add(stockLatch);
+
+    const buttPad = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.012, 0.114, 0.034)),
+      MAT.rubber
+    );
+    buttPad.position.set(-0.094, -0.040, 0);
+    buttPad.rotation.z = -0.04;
+    stockBodyGroup.add(buttPad);
+
+    const slingLoop = new THREE.Mesh(
+      facetize(new THREE.TorusGeometry(0.011, 0.0022, 5, 8)),
+      MAT.parkerizedSteel
+    );
+    slingLoop.position.set(-0.068, -0.098, 0);
+    stockBodyGroup.add(slingLoop);
+
+    // -------------------------------------------------------------------------
+    // PART 5: LOW-POLY STEEL BARREL, GAS BLOCK, GAS TUBE & A2 FLASH HIDER
+    // -------------------------------------------------------------------------
+    const barrelGroup = registerPart(
+      'barrel',
+      '05 // 14.5" BARREL & A2 HIDER',
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.185, 0, 0),
+      new THREE.Vector3(0.32, 0.005, 0)
+    );
+
+    const barrelNut = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.018, 0.018, 0.024, 8)),
+      MAT.anodizedDark
+    );
+    barrelNut.rotation.z = Math.PI / 2;
+    barrelNut.position.set(0.012, 0, 0);
+    barrelGroup.add(barrelNut);
+
+    const barrelRear = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0096, 0.0105, 0.216, 8)),
+      MAT.parkerizedSteel
+    );
+    barrelRear.rotation.z = Math.PI / 2;
+    barrelRear.position.set(0.132, 0, 0);
+    barrelGroup.add(barrelRear);
+
+    const barrelStep = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0074, 0.0074, 0.045, 8)),
+      MAT.parkerizedSteel
+    );
+    barrelStep.rotation.z = Math.PI / 2;
+    barrelStep.position.set(0.262, 0, 0);
+    barrelGroup.add(barrelStep);
+
+    const barrelFront = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0088, 0.0088, 0.163, 8)),
+      MAT.parkerizedSteel
+    );
+    barrelFront.rotation.z = Math.PI / 2;
+    barrelFront.position.set(0.366, 0, 0);
+    barrelGroup.add(barrelFront);
+
+    const gasBlock = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.026, 0.024, 0.019)),
+      MAT.parkerizedSteel
+    );
+    gasBlock.position.set(0.225, 0.006, 0);
+    barrelGroup.add(gasBlock);
+
+    const gasTube = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0023, 0.0023, 0.23, 5)),
+      MAT.boltSteel
+    );
+    gasTube.rotation.z = Math.PI / 2;
+    gasTube.position.set(0.11, 0.015, 0);
+    barrelGroup.add(gasTube);
+
+    const crushWasher = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0105, 0.0105, 0.004, 8)),
+      MAT.parkerizedSteel
+    );
+    crushWasher.rotation.z = Math.PI / 2;
+    crushWasher.position.set(0.450, 0, 0);
+    barrelGroup.add(crushWasher);
+
+    const flashHiderGroup = new THREE.Group();
+    flashHiderGroup.position.set(0.452, 0, 0);
+    barrelGroup.add(flashHiderGroup);
+
+    const fhRearCollar = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.011, 0.011, 0.014, 6)),
+      MAT.parkerizedSteel
+    );
+    fhRearCollar.rotation.z = Math.PI / 2;
+    fhRearCollar.position.set(0.007, 0, 0);
+    flashHiderGroup.add(fhRearCollar);
+
+    const fhFrontCrown = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.011, 0.011, 0.007, 8)),
+      MAT.parkerizedSteel
+    );
+    fhFrontCrown.rotation.z = Math.PI / 2;
+    fhFrontCrown.position.set(0.0395, 0, 0);
+    flashHiderGroup.add(fhFrontCrown);
+
+    const prongAngles = [-1.1, -0.55, 0, 0.55, 1.1];
+    prongAngles.forEach((ang) => {
+      const prong = new THREE.Mesh(
+        facetize(new THREE.BoxGeometry(0.024, 0.0032, 0.0035)),
+        MAT.parkerizedSteel
+      );
+      const r = 0.0092;
+      prong.position.set(0.025, Math.cos(ang) * r, Math.sin(ang) * r);
+      prong.rotation.x = -ang;
+      flashHiderGroup.add(prong);
+    });
+
+    const fhBottomWeb = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.011, 0.011, 0.024, 8, 1, false, Math.PI * 0.65, Math.PI * 0.7)),
+      MAT.parkerizedSteel
+    );
+    fhBottomWeb.rotation.z = Math.PI / 2;
+    fhBottomWeb.position.set(0.025, 0, 0);
+    flashHiderGroup.add(fhBottomWeb);
+
+    // -------------------------------------------------------------------------
+    // PART 4: QUAD-RAIL HANDGUARD WITH R14–R28 NUMBERS & POLYMER COVERS
+    // -------------------------------------------------------------------------
+    const handguardGroup = registerPart(
+      'handguard',
+      '04 // QUAD-RAIL HANDGUARD (R14–R28)',
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.095, 0.055, 0),
+      new THREE.Vector3(0.11, 0.035, 0)
+    );
+
+    const hgLen = 0.194;
+    const hgCenterX = 0.107;
+
+    const hgTube = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.022, 0.022, hgLen, 8)),
+      MAT.anodizedAluminum
+    );
+    hgTube.rotation.z = Math.PI / 2;
+    hgTube.rotation.x = Math.PI / 8;
+    hgTube.position.set(hgCenterX, 0, 0);
+    handguardGroup.add(hgTube);
+
+    for (let i = 0; i < 7; i++) {
+      const vx = 0.032 + i * 0.025;
+      [1, -1].forEach((sy) => {
+        [1, -1].forEach((sz) => {
+          const vent = new THREE.Mesh(
+            facetize(new THREE.BoxGeometry(0.015, 0.005, 0.005)),
+            MAT.anodizedDark
+          );
+          vent.position.set(vx, sy * 0.0155, sz * 0.0155);
+          handguardGroup.add(vent);
+        });
+      });
+    }
+
+    const hgTopRail = buildPicatinnyRail(hgLen, MAT.anodizedAluminum);
+    hgTopRail.position.set(hgCenterX, 0.027, 0);
+    handguardGroup.add(hgTopRail);
+
+    const hgBotRail = buildPicatinnyRail(hgLen, MAT.anodizedAluminum);
+    hgBotRail.rotation.x = Math.PI;
+    hgBotRail.position.set(hgCenterX, -0.027, 0);
+    handguardGroup.add(hgBotRail);
+
+    const hgRightRail = buildPicatinnyRail(hgLen, MAT.anodizedAluminum);
+    hgRightRail.rotation.x = Math.PI / 2;
+    hgRightRail.position.set(hgCenterX, 0, 0.027);
+    handguardGroup.add(hgRightRail);
+
+    const hgLeftRail = buildPicatinnyRail(hgLen, MAT.anodizedAluminum);
+    hgLeftRail.rotation.x = -Math.PI / 2;
+    hgLeftRail.position.set(hgCenterX, 0, -0.027);
+    handguardGroup.add(hgLeftRail);
+
+    const railNumTex = createRailNumbersTexture(14, 28);
+    const railNumMat = new THREE.MeshBasicMaterial({
+      map: railNumTex,
+      transparent: true,
+      depthWrite: false
+    });
+
+    const railNumbersRight = new THREE.Mesh(
+      new THREE.PlaneGeometry(hgLen * 0.94, 0.0065),
+      railNumMat
+    );
+    railNumbersRight.position.set(hgCenterX, 0.0295, 0.0092);
+    handguardGroup.add(railNumbersRight);
+
+    const railNumbersLeft = new THREE.Mesh(
+      new THREE.PlaneGeometry(hgLen * 0.94, 0.0065),
+      railNumMat
+    );
+    railNumbersLeft.rotation.y = Math.PI;
+    railNumbersLeft.position.set(hgCenterX, 0.0295, -0.0092);
+    handguardGroup.add(railNumbersLeft);
+
+    [-1, 1].forEach((side) => {
+      const coverGroup = new THREE.Group();
+      coverGroup.position.set(hgCenterX + 0.005, 0, side * 0.0365);
+      handguardGroup.add(coverGroup);
+
+      const coverSpine = new THREE.Mesh(
+        facetize(new THREE.BoxGeometry(0.135, 0.024, 0.004)),
+        MAT.texturedPolymer
+      );
+      coverGroup.add(coverSpine);
+
+      for (let r = 0; r < 15; r++) {
+        const rib = new THREE.Mesh(
+          facetize(new THREE.BoxGeometry(0.0055, 0.0255, 0.006)),
+          MAT.texturedPolymer
+        );
+        rib.position.set(-0.062 + r * 0.0088, 0, 0);
+        coverGroup.add(rib);
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // PART 6: LOW-POLY RED-DOT OPTIC WITH GLOWING RETICLE
+    // -------------------------------------------------------------------------
+    const opticGroup = registerPart(
+      'optic',
+      '06 // AIMPOINT COMP-M4 RED DOT',
+      new THREE.Vector3(-0.068, REF.RAIL_TOP_Y, 0),
+      new THREE.Vector3(-0.068, 0.165, 0),
+      new THREE.Vector3(0, 0.035, 0)
+    );
+
+    const opticMountBase = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.056, 0.013, 0.028)),
+      MAT.opticHousing
+    );
+    opticMountBase.position.set(0, 0.0065, 0);
+    opticGroup.add(opticMountBase);
+
+    const mountSpacer = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.038, 0.015, 0.022)),
+      MAT.opticHousing
+    );
+    mountSpacer.position.set(0, 0.019, 0);
+    opticGroup.add(mountSpacer);
+
+    const mountKnob = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8)),
+      MAT.parkerizedSteel
+    );
+    mountKnob.rotation.x = Math.PI / 2;
+    mountKnob.position.set(0.008, 0.007, -0.019);
+    opticGroup.add(mountKnob);
+
+    const opticTubeY = 0.038;
+    const opticMainTube = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0185, 0.0185, 0.118, 10, 1, true)),
+      MAT.opticHousing
+    );
+    opticMainTube.rotation.z = Math.PI / 2;
+    opticMainTube.position.set(0, opticTubeY, 0);
+    opticGroup.add(opticMainTube);
+
+    const opticInnerTube = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.016, 0.016, 0.116, 10, 1, true)),
+      new THREE.MeshStandardMaterial({
+        color: 0x090a0d,
+        roughness: 0.9,
+        flatShading: true,
+        side: THREE.BackSide
+      })
+    );
+    opticInnerTube.rotation.z = Math.PI / 2;
+    opticInnerTube.position.set(0, opticTubeY, 0);
+    opticGroup.add(opticInnerTube);
+
+    const frontBell = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0205, 0.0195, 0.024, 10, 1, true)),
+      MAT.opticHousing
+    );
+    frontBell.rotation.z = Math.PI / 2;
+    frontBell.position.set(0.048, opticTubeY, 0);
+    opticGroup.add(frontBell);
+
+    const rearBell = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0195, 0.0205, 0.022, 10, 1, true)),
+      MAT.opticHousing
+    );
+    rearBell.rotation.z = Math.PI / 2;
+    rearBell.position.set(-0.048, opticTubeY, 0);
+    opticGroup.add(rearBell);
+
+    const batteryPod = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0095, 0.0095, 0.056, 8)),
+      MAT.opticHousing
+    );
+    batteryPod.rotation.z = Math.PI / 2;
+    batteryPod.position.set(0.012, opticTubeY + 0.017, 0.014);
+    opticGroup.add(batteryPod);
+
+    const rotaryDial = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.011, 0.011, 0.014, 8)),
+      MAT.parkerizedSteel
+    );
+    rotaryDial.rotation.z = Math.PI / 2;
+    rotaryDial.position.set(-0.022, opticTubeY + 0.017, 0.014);
+    opticGroup.add(rotaryDial);
+
+    const elevTurret = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.007, 0.007, 0.009, 8)),
+      MAT.opticHousing
+    );
+    elevTurret.position.set(0.004, opticTubeY + 0.021, 0);
+    opticGroup.add(elevTurret);
+
+    const windTurret = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.007, 0.007, 0.009, 8)),
+      MAT.opticHousing
+    );
+    windTurret.rotation.x = Math.PI / 2;
+    windTurret.position.set(0.004, opticTubeY, 0.021);
+    opticGroup.add(windTurret);
+
+    const frontCap = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.021, 0.021, 0.006, 10)),
+      MAT.rubber
+    );
+    frontCap.position.set(0.054, opticTubeY + 0.026, 0);
+    frontCap.rotation.z = 0.25;
+    opticGroup.add(frontCap);
+
+    const frontLens = new THREE.Mesh(
+      facetize(new THREE.CircleGeometry(0.017, 10)),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x10b981,
+        emissive: 0x064e3b,
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.08,
+        metalness: 0.1,
+        reflectivity: 0.9,
+        flatShading: true,
+        side: THREE.DoubleSide
+      })
+    );
+    frontLens.rotation.y = Math.PI / 2;
+    frontLens.position.set(0.046, opticTubeY, 0);
+    opticGroup.add(frontLens);
+
+    const rearLens = new THREE.Mesh(
+      facetize(new THREE.CircleGeometry(0.017, 10)),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.08,
+        flatShading: true,
+        side: THREE.DoubleSide
+      })
+    );
+    rearLens.rotation.y = Math.PI / 2;
+    rearLens.position.set(-0.046, opticTubeY, 0);
+    opticGroup.add(rearLens);
+
+    const reticleMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.022, 0.022),
+      new THREE.MeshBasicMaterial({
+        map: createReticleTexture(),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    reticleMesh.rotation.y = Math.PI / 2;
+    reticleMesh.position.set(0.018, opticTubeY, 0);
+    opticGroup.add(reticleMesh);
+
+    // -------------------------------------------------------------------------
+    // PART 7: SEGMENTED LOW-POLY 30-ROUND STANAG MAGAZINE WITH BRASS ROUNDS
+    // -------------------------------------------------------------------------
+    const magGroup = registerPart(
+      'magazine',
+      '07 // 30-RD STANAG MAGAZINE',
+      new THREE.Vector3(REF.MAGWELL_CENTER_X, -0.055, 0),
+      new THREE.Vector3(REF.MAGWELL_CENTER_X, -0.185, 0),
+      new THREE.Vector3(0.01, -0.09, 0)
+    );
+
+    const magSpine = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.002, 0.022, 0),
+      new THREE.Vector3(0.000, -0.035, 0),
+      new THREE.Vector3(0.008, -0.095, 0),
+      new THREE.Vector3(0.026, -0.155, 0)
+    ]);
+
+    const magSegs = 11;
+    const segGeo = facetize(new THREE.BoxGeometry(0.058, 0.0195, 0.022));
+    const ribGeo = facetize(new THREE.BoxGeometry(0.014, 0.016, 0.0018));
+
+    for (let i = 0; i < magSegs; i++) {
+      const t = i / (magSegs - 1);
+      const pt = magSpine.getPoint(t);
+      const tangent = magSpine.getTangent(t);
+      const angle = Math.atan2(tangent.y, tangent.x) + Math.PI / 2;
+
+      const segMesh = new THREE.Mesh(segGeo, MAT.stanagMag);
+      segMesh.position.copy(pt);
+      segMesh.rotation.z = angle;
+      magGroup.add(segMesh);
+
+      if (i > 3 && i < magSegs - 1) {
+        [-0.0112, 0.0112].forEach((rz) => {
+          const rib = new THREE.Mesh(ribGeo, MAT.stanagMag);
+          rib.position.set(pt.x + 0.010, pt.y, rz);
+          rib.rotation.z = angle;
+          magGroup.add(rib);
+        });
+      }
+    }
+
+    const magFloor = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.063, 0.005, 0.0245)),
+      MAT.stanagMag
+    );
+    magFloor.position.set(0.027, -0.158, 0);
+    magFloor.rotation.z = 0.29;
+    magGroup.add(magFloor);
+
+    const follower = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.052, 0.006, 0.018)),
+      MAT.texturedPolymer
+    );
+    follower.position.set(0.002, 0.022, 0);
+    magGroup.add(follower);
+
+    const caseGeo = facetize(new THREE.CylinderGeometry(0.0046, 0.0048, 0.036, 6));
+    const bulletGeo = facetize(new THREE.ConeGeometry(0.0028, 0.016, 6));
+
+    [-0.0042, 0.0042].forEach((cz, idx) => {
+      const roundGroup = new THREE.Group();
+      roundGroup.position.set(0.002, 0.0265 + idx * 0.0018, cz);
+      magGroup.add(roundGroup);
+
+      const caseMesh = new THREE.Mesh(caseGeo, MAT.brass);
+      caseMesh.rotation.z = Math.PI / 2;
+      caseMesh.position.x = -0.004;
+      roundGroup.add(caseMesh);
+
+      const bulletMesh = new THREE.Mesh(bulletGeo, MAT.copper);
+      bulletMesh.rotation.z = -Math.PI / 2;
+      bulletMesh.position.x = 0.021;
+      roundGroup.add(bulletMesh);
+    });
+
+    // -------------------------------------------------------------------------
+    // PART 8: LOW-POLY VERTICAL FOREGRIP
+    // -------------------------------------------------------------------------
+    const foregripGroup = registerPart(
+      'foregrip',
+      '08 // VERTICAL FOREGRIP',
+      new THREE.Vector3(0.088, -0.031, 0),
+      new THREE.Vector3(0.088, -0.135, 0),
+      new THREE.Vector3(0, -0.055, 0)
+    );
+
+    const fgClamp = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.034, 0.013, 0.026)),
+      MAT.texturedPolymer
+    );
+    fgClamp.position.set(0, -0.0065, 0);
+    foregripGroup.add(fgClamp);
+
+    const fgShaft = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0155, 0.0165, 0.092, 8)),
+      MAT.knurledPolymer
+    );
+    fgShaft.position.set(0, -0.056, 0);
+    foregripGroup.add(fgShaft);
+
+    const fgEndCap = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0165, 0.014, 0.010, 8)),
+      MAT.texturedPolymer
+    );
+    fgEndCap.position.set(0, -0.105, 0);
+    foregripGroup.add(fgEndCap);
+
+    // -------------------------------------------------------------------------
+    // PART 9: LOW-POLY FOLDING BIPOD
+    // -------------------------------------------------------------------------
+    const bipodGroup = registerPart(
+      'bipod',
+      '09 // FOLDING TACTICAL BIPOD',
+      new THREE.Vector3(0.178, -0.031, 0),
+      new THREE.Vector3(0.245, -0.125, 0),
+      new THREE.Vector3(0, -0.055, 0)
+    );
+
+    const bipodMount = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.036, 0.016, 0.028)),
+      MAT.parkerizedSteel
+    );
+    bipodMount.position.set(0, -0.008, 0);
+    bipodGroup.add(bipodMount);
+
+    const bipodSwivel = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.010, 0.010, 0.038, 8)),
+      MAT.parkerizedSteel
+    );
+    bipodSwivel.rotation.x = Math.PI / 2;
+    bipodSwivel.position.set(0, -0.020, 0);
+    bipodGroup.add(bipodSwivel);
+
+    const coilGeo = facetize(new THREE.TorusGeometry(0.0032, 0.0007, 4, 6));
+
+    [-1, 1].forEach((side) => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(0, -0.022, side * 0.016);
+      legPivot.rotation.x = side * 0.34;
+      legPivot.rotation.z = -0.08;
+      bipodGroup.add(legPivot);
+
+      const upperLeg = new THREE.Mesh(
+        facetize(new THREE.CylinderGeometry(0.0055, 0.0055, 0.115, 6)),
+        MAT.parkerizedSteel
+      );
+      upperLeg.position.set(0, -0.057, 0);
+      legPivot.add(upperLeg);
+
+      const lowerLeg = new THREE.Mesh(
+        facetize(new THREE.CylinderGeometry(0.0042, 0.0042, 0.065, 6)),
+        MAT.boltSteel
+      );
+      lowerLeg.position.set(0, -0.135, 0);
+      legPivot.add(lowerLeg);
+
+      for (let s = 0; s < 6; s++) {
+        const coil = new THREE.Mesh(coilGeo, MAT.boltSteel);
+        coil.rotation.x = Math.PI / 2;
+        coil.position.set(-0.007, -0.025 - s * 0.0085, 0);
+        legPivot.add(coil);
+      }
+
+      const foot = new THREE.Mesh(
+        facetize(new THREE.CylinderGeometry(0.007, 0.009, 0.014, 6)),
+        MAT.rubber
+      );
+      foot.position.set(0, -0.170, 0);
+      legPivot.add(foot);
+    });
+
+    enableShadows(rifleRoot);
+
+    // =========================================================================
+    // 5. MUZZLE FLASH EFFECT & PHYSICS-DRIVEN LOW-POLY EJECTING CASINGS
+    // =========================================================================
+    const muzzleFlashLight = new THREE.PointLight(0xff9429, 0, 1.8, 1.8);
+    muzzleFlashLight.position.set(REF.FLASH_HIDER_TIP_X + 0.02, 0, 0);
+    recoilGroup.add(muzzleFlashLight);
+
+    const muzzleFlashGroup = new THREE.Group();
+    muzzleFlashGroup.position.set(REF.FLASH_HIDER_TIP_X + 0.005, 0, 0);
+    muzzleFlashGroup.visible = false;
+    recoilGroup.add(muzzleFlashGroup);
+
+    const flashCanvas = document.createElement('canvas');
+    flashCanvas.width = 256;
+    flashCanvas.height = 128;
+    const fCtx = flashCanvas.getContext('2d');
+    const fGrad = fCtx.createRadialGradient(24, 64, 2, 110, 64, 120);
+    fGrad.addColorStop(0, 'rgba(255, 255, 240, 1)');
+    fGrad.addColorStop(0.25, 'rgba(255, 195, 70, 0.9)');
+    fGrad.addColorStop(0.65, 'rgba(255, 95, 20, 0.35)');
+    fGrad.addColorStop(1, 'rgba(255, 50, 0, 0)');
+    fCtx.fillStyle = fGrad;
+    fCtx.beginPath();
+    fCtx.moveTo(0, 64);
+    fCtx.lineTo(245, 12);
+    fCtx.lineTo(185, 64);
+    fCtx.lineTo(245, 116);
+    fCtx.closePath();
+    fCtx.fill();
+
+    const flashTex = new THREE.CanvasTexture(flashCanvas);
+    const flashPlaneMat = new THREE.MeshBasicMaterial({
+      map: flashTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.065), flashPlaneMat);
+      p.position.x = 0.068;
+      p.rotation.x = (i * Math.PI) / 3;
+      muzzleFlashGroup.add(p);
+    }
+
+    const activeCasings = [];
+    const ejectCaseGeo = facetize(new THREE.CylinderGeometry(0.0046, 0.0048, 0.044, 6));
+    const ejectNeckGeo = facetize(new THREE.CylinderGeometry(0.0031, 0.0046, 0.008, 6));
+
+    function spawnBrassCasing() {
+      const shell = new THREE.Group();
+      const body = new THREE.Mesh(ejectCaseGeo, MAT.brass);
+      body.rotation.z = Math.PI / 2;
+      body.castShadow = true;
+      shell.add(body);
+
+      const neck = new THREE.Mesh(ejectNeckGeo, MAT.brass);
+      neck.rotation.z = Math.PI / 2;
+      neck.position.x = 0.025;
+      shell.add(neck);
+
+      const worldPort = new THREE.Vector3(
+        REF.EJECTION_PORT_X,
+        REF.EJECTION_PORT_Y + 0.002,
+        REF.EJECTION_PORT_Z + 0.012
+      );
+      recoilGroup.localToWorld(worldPort);
+      shell.position.copy(worldPort);
+
+      scene.add(shell);
+
+      activeCasings.push({
+        mesh: shell,
+        vel: new THREE.Vector3(
+          -0.18 + (Math.random() - 0.5) * 0.14,
+          0.95 + Math.random() * 0.28,
+          1.25 + Math.random() * 0.35
+        ),
+        angVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 38,
+          (Math.random() - 0.5) * 38,
+          18 + Math.random() * 16
+        ),
+        age: 0,
+        bounces: 0
+      });
+    }
+
+    // =========================================================================
+    // 6. WEB AUDIO API PROCEDURAL GUNSHOT SYNTHESIZER
+    // =========================================================================
+    let audioCtx = null;
+
+    function playGunshotAudio() {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+
+        const bufferSize = Math.floor(audioCtx.sampleRate * 0.42);
+        const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.pow(1 - i / bufferSize, 2.6);
+          output[i] = (Math.random() * 2 - 1) * env;
+        }
+
+        const noiseSource = audioCtx.createBufferSource();
+        noiseSource.buffer = noiseBuffer;
+
+        const bandpass = audioCtx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.setValueAtTime(1450, now);
+        bandpass.frequency.exponentialRampToValueAtTime(240, now + 0.28);
+        bandpass.Q.value = 0.85;
+
+        const noiseGain = audioCtx.createGain();
+        noiseGain.gain.setValueAtTime(1.15, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+        noiseSource.connect(bandpass);
+        bandpass.connect(noiseGain);
+        noiseGain.connect(audioCtx.destination);
+        noiseSource.start(now);
+
+        const punchOsc = audioCtx.createOscillator();
+        punchOsc.type = 'triangle';
+        punchOsc.frequency.setValueAtTime(165, now);
+        punchOsc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+
+        const punchGain = audioCtx.createGain();
+        punchGain.gain.setValueAtTime(0.95, now);
+        punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        punchOsc.connect(punchGain);
+        punchGain.connect(audioCtx.destination);
+        punchOsc.start(now);
+        punchOsc.stop(now + 0.17);
+
+        const boltOsc = audioCtx.createOscillator();
+        boltOsc.type = 'square';
+        boltOsc.frequency.setValueAtTime(920, now + 0.045);
+        boltOsc.frequency.exponentialRampToValueAtTime(380, now + 0.085);
+
+        const boltGain = audioCtx.createGain();
+        boltGain.gain.setValueAtTime(0.0001, now);
+        boltGain.gain.setValueAtTime(0.22, now + 0.045);
+        boltGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        boltOsc.connect(boltGain);
+        boltGain.connect(audioCtx.destination);
+        boltOsc.start(now + 0.045);
+        boltOsc.stop(now + 0.095);
+      } catch (err) {
+        // Ignore audio context restrictions
+      }
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE CONTROLS, FIRE MECHANICS & DISASSEMBLE TWEENING
+    // =========================================================================
+    const MODES = ['SAFE', 'SEMI', 'BURST'];
+    const SELECTOR_ANGLES = {
+      SAFE: 0,
+      SEMI: -Math.PI / 2,
+      BURST: -Math.PI
+    };
+    let currentModeIdx = 1;
+    let targetSelectorAngle = SELECTOR_ANGLES.SEMI;
+    let ammoCount = 30;
+
+    let recoilOffset = 0;
+    let recoilPitch = 0;
+    let boltTravel = 0;
+    let dustCoverAngle = 0;
+    let flashTimer = 0;
+    let triggerPull = 0;
+
+    let isExploded = false;
+    let explodeProgress = 0;
+    let camTween = null;
+
+    const CAMERA_PRESETS = {
+      overview: {
+        pos: new THREE.Vector3(0.24, 0.16, 0.86),
+        target: new THREE.Vector3(0.03, -0.02, 0.0)
+      },
+      receiver: {
+        pos: new THREE.Vector3(-0.08, 0.08, 0.36),
+        target: new THREE.Vector3(-0.08, -0.01, 0.0)
+      },
+      ads: {
+        pos: new THREE.Vector3(-0.34, REF.RAIL_TOP_Y + 0.038, 0.0),
+        target: new THREE.Vector3(0.45, REF.RAIL_TOP_Y + 0.038, 0.0)
+      },
+      right: {
+        pos: new THREE.Vector3(-0.14, 0.11, 0.42),
+        target: new THREE.Vector3(-0.06, 0.0, 0.0)
+      }
+    };
+
+    const toastEl = document.getElementById('toast');
+    let toastTimeout = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2100);
+    }
+
+    function fireSingleShot() {
+      if (isExploded) {
+        showToast('ASSEMBLE CARBINE BEFORE FIRING');
+        return;
+      }
+      const mode = MODES[currentModeIdx];
+      if (mode === 'SAFE') {
+        showToast('SELECTOR ON SAFE — SWITCH TO SEMI OR BURST');
+        return;
+      }
+
+      if (ammoCount <= 0) {
+        ammoCount = 30;
+        showToast('RELOADED FRESH 30-ROUND STANAG MAGAZINE');
+      }
+
+      ammoCount--;
+      document.getElementById('ammo-counter').textContent = `${String(ammoCount).padStart(2, '0')} / 30`;
+
+      playGunshotAudio();
+
+      recoilOffset = -0.026;
+      recoilPitch = 0.036;
+      boltTravel = -0.062;
+      dustCoverAngle = Math.PI * 0.72;
+      flashTimer = 0.055;
+      triggerPull = 0.32;
+
+      muzzleFlashGroup.visible = true;
+      muzzleFlashGroup.rotation.x = Math.random() * Math.PI * 2;
+      muzzleFlashLight.intensity = 14.0;
+
+      spawnBrassCasing();
+    }
+
+    function triggerFireAction() {
+      const mode = MODES[currentModeIdx];
+      if (mode === 'BURST' && !isExploded) {
+        fireSingleShot();
+        setTimeout(() => fireSingleShot(), 85);
+        setTimeout(() => fireSingleShot(), 170);
+      } else {
+        fireSingleShot();
+      }
+    }
+
+    document.getElementById('btn-fire').addEventListener('click', triggerFireAction);
+
+    document.getElementById('btn-selector').addEventListener('click', () => {
+      currentModeIdx = (currentModeIdx + 1) % MODES.length;
+      const mode = MODES[currentModeIdx];
+      document.getElementById('selector-label').textContent = `MODE: ${mode}`;
+      targetSelectorAngle = SELECTOR_ANGLES[mode];
+    });
+
+    const btnExplode = document.getElementById('btn-explode');
+    const explodeLabel = document.getElementById('explode-label');
+
+    btnExplode.addEventListener('click', () => {
+      isExploded = !isExploded;
+      btnExplode.classList.toggle('active', isExploded);
+      explodeLabel.textContent = isExploded ? 'ASSEMBLE' : 'DISASSEMBLE';
+
+      if (isExploded) {
+        camTween = {
+          pos: new THREE.Vector3(0.06, 0.14, 1.08),
+          target: new THREE.Vector3(0.0, -0.01, 0.0)
+        };
+      } else {
+        camTween = {
+          pos: CAMERA_PRESETS.overview.pos.clone(),
+          target: CAMERA_PRESETS.overview.target.clone()
+        };
+      }
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const preset = CAMERA_PRESETS[btn.dataset.cam];
+        if (preset) {
+          camTween = {
+            pos: preset.pos.clone(),
+            target: preset.target.clone()
+          };
+        }
+      });
+    });
+
+    controls.addEventListener('start', () => {
+      camTween = null;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        triggerFireAction();
+      } else if (e.code === 'KeyE') {
+        btnExplode.click();
+      }
+    });
+
+    // =========================================================================
+    // 8. HTML/SVG LEADER LINES FOR 10 EXPLODED PARTS
+    // =========================================================================
+    const calloutSvg = document.getElementById('callout-svg');
+    const calloutLabelsContainer = document.getElementById('callout-labels');
+    const calloutElements = {};
+
+    const CALLOUT_SCREEN_OFFSETS = {
+      upper: { dx: -135, dy: -52 },
+      lower: { dx: -145, dy: 58 },
+      stock: { dx: -130, dy: -46 },
+      handguard: { dx: 110, dy: -66 },
+      barrel: { dx: 135, dy: -42 },
+      optic: { dx: 0, dy: -64 },
+      magazine: { dx: -115, dy: 56 },
+      foregrip: { dx: 95, dy: 62 },
+      bipod: { dx: 135, dy: 54 },
+      chargingHandle: { dx: -135, dy: -68 }
+    };
+
+    Object.values(parts).forEach((part) => {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', 'rgba(56, 189, 248, 0.58)');
+      line.setAttribute('stroke-width', '1.25');
+      calloutSvg.appendChild(line);
+
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '3.2');
+      dot.setAttribute('fill', '#38bdf8');
+      calloutSvg.appendChild(dot);
+
+      const tag = document.createElement('div');
+      tag.className = 'callout-tag';
+      const [num, name] = part.label.split(' // ');
+      tag.innerHTML = `<span class="idx">${num}</span><span>${name}</span>`;
+      calloutLabelsContainer.appendChild(tag);
+
+      calloutElements[part.key] = { line, dot, tag };
+    });
+
+    const tempVec = new THREE.Vector3();
+    function updateCallouts() {
+      const visible = explodeProgress > 0.35;
+      const opacity = visible ? Math.min(1, (explodeProgress - 0.35) / 0.45) : 0;
+
+      calloutSvg.style.opacity = opacity.toFixed(2);
+      calloutLabelsContainer.style.opacity = opacity.toFixed(2);
+
+      if (!visible) return;
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const scaleFactor = w < 680 ? 0.62 : 1.0;
+
+      Object.values(parts).forEach((part) => {
+        const ui = calloutElements[part.key];
+        tempVec.copy(part.anchorOffset);
+        part.group.localToWorld(tempVec);
+        tempVec.project(camera);
+
+        if (tempVec.z > 1) {
+          ui.tag.style.display = 'none';
+          ui.line.style.display = 'none';
+          ui.dot.style.display = 'none';
+          return;
+        }
+
+        ui.tag.style.display = 'flex';
+        ui.line.style.display = 'block';
+        ui.dot.style.display = 'block';
+
+        const sx = (tempVec.x * 0.5 + 0.5) * w;
+        const sy = (-tempVec.y * 0.5 + 0.5) * h;
+
+        const off = CALLOUT_SCREEN_OFFSETS[part.key];
+        const rawLx = sx + off.dx * scaleFactor;
+        const rawLy = sy + off.dy * scaleFactor;
+
+        const lx = Math.max(78, Math.min(w - 78, rawLx));
+        const ly = Math.max(76, Math.min(h - 92, rawLy));
+
+        const elbowX = sx + (lx - sx) * 0.55;
+        const elbowY = ly;
+
+        ui.dot.setAttribute('cx', sx.toFixed(1));
+        ui.dot.setAttribute('cy', sy.toFixed(1));
+        ui.line.setAttribute(
+          'points',
+          `${sx.toFixed(1)},${sy.toFixed(1)} ${elbowX.toFixed(1)},${elbowY.toFixed(1)} ${lx.toFixed(1)},${ly.toFixed(1)}`
+        );
+
+        ui.tag.style.left = `${lx.toFixed(1)}px`;
+        ui.tag.style.top = `${ly.toFixed(1)}px`;
+      });
+    }
+
+    // =========================================================================
+    // 9. MAIN ANIMATION & PHYSICS LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      selectorSwitchGroup.rotation.z = THREE.MathUtils.lerp(
+        selectorSwitchGroup.rotation.z,
+        targetSelectorAngle,
+        1 - Math.exp(-18 * dt)
+      );
+
+      const targetExplode = isExploded ? 1 : 0;
+      explodeProgress = THREE.MathUtils.lerp(
+        explodeProgress,
+        targetExplode,
+        1 - Math.exp(-7.5 * dt)
+      );
+      const easedExplode = explodeProgress * explodeProgress * (3 - 2 * explodeProgress);
+
+      Object.values(parts).forEach((part) => {
+        part.group.position.lerpVectors(part.assembledPos, part.explodedPos, easedExplode);
+      });
+
+      recoilOffset = THREE.MathUtils.lerp(recoilOffset, 0, 1 - Math.exp(-22 * dt));
+      recoilPitch = THREE.MathUtils.lerp(recoilPitch, 0, 1 - Math.exp(-18 * dt));
+      boltTravel = THREE.MathUtils.lerp(boltTravel, 0, 1 - Math.exp(-26 * dt));
+      triggerPull = THREE.MathUtils.lerp(triggerPull, 0, 1 - Math.exp(-24 * dt));
+
+      recoilGroup.position.x = recoilOffset;
+      recoilGroup.rotation.z = recoilPitch;
+      boltCarrier.position.x = REF.EJECTION_PORT_X + boltTravel;
+      triggerPivot.rotation.z = triggerPull;
+
+      dustCoverPivot.rotation.x = THREE.MathUtils.lerp(
+        dustCoverPivot.rotation.x,
+        dustCoverAngle,
+        1 - Math.exp(-20 * dt)
+      );
+
+      if (flashTimer > 0) {
+        flashTimer -= dt;
+        muzzleFlashLight.intensity = Math.max(0, (flashTimer / 0.055) * 14.0);
+        if (flashTimer <= 0) {
+          muzzleFlashGroup.visible = false;
+          muzzleFlashLight.intensity = 0;
+        }
+      }
+
+      for (let i = activeCasings.length - 1; i >= 0; i--) {
+        const c = activeCasings[i];
+        c.age += dt;
+
+        c.vel.y -= 9.81 * dt;
+
+        c.mesh.position.addScaledVector(c.vel, dt);
+        c.mesh.rotation.x += c.angVel.x * dt;
+        c.mesh.rotation.y += c.angVel.y * dt;
+        c.mesh.rotation.z += c.angVel.z * dt;
+
+        const floorContactY = REF.FLOOR_Y + 0.005;
+        if (c.mesh.position.y <= floorContactY) {
+          c.mesh.position.y = floorContactY;
+          if (Math.abs(c.vel.y) > 0.15) {
+            c.vel.y = -c.vel.y * 0.42;
+            c.vel.x *= 0.68;
+            c.vel.z *= 0.68;
+            c.angVel.multiplyScalar(0.62);
+            c.bounces++;
+          } else {
+            c.vel.set(0, 0, 0);
+            c.angVel.set(0, 0, 0);
+            c.mesh.rotation.x = 0;
+            c.mesh.rotation.z = 0;
+          }
+        }
+
+        if (c.age > 7.0) {
+          scene.remove(c.mesh);
+          activeCasings.splice(i, 1);
+        }
+      }
+
+      if (camTween) {
+        camera.position.lerp(camTween.pos, 1 - Math.exp(-6.5 * dt));
+        controls.target.lerp(camTween.target, 1 - Math.exp(-6.5 * dt));
+        if (
+          camera.position.distanceTo(camTween.pos) < 0.002 &&
+          controls.target.distanceTo(camTween.target) < 0.002
+        ) {
+          camTween = null;
+        }
+      }
+
+      controls.update();
+      updateCallouts();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      animate();
+    };
+  </script>
+</body>
+</html>
