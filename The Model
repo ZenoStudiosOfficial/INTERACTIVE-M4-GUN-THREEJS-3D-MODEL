@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>M67 Fragmentation Grenade — Low-Poly 3D Inspection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-dark: #090b0e;
+      --panel-bg: rgba(15, 18, 24, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.11);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-primary);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #callout-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #callout-labels {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .callout-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(11, 14, 19, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: #e2e8f0;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .callout-tag .idx {
+      color: var(--accent-cyan);
+      font-weight: 700;
+      font-size: 10px;
+    }
+
+    .hud-header {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .spec-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .spec-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .spec-title-row.armed .status-dot {
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+    }
+
+    .spec-card h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .spec-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .spec-meta span b {
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .cam-presets {
+      pointer-events: auto;
+      display: flex;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 6px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .cam-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .cam-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .cam-btn.active {
+      color: #fff;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .control-dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 8px 10px;
+      border-radius: 14px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.1s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-prime {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(245, 158, 11, 0.22));
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.18);
+    }
+
+    .btn-prime:hover {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.38), rgba(245, 158, 11, 0.32));
+      border-color: #f87171;
+      color: #ffffff;
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-explode {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+    }
+
+    .btn-explode:hover {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .btn-explode.active {
+      background: rgba(56, 189, 248, 0.3);
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-reset {
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+    }
+
+    .btn-reset:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .controls-hint {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.72);
+      pointer-events: none;
+      z-index: 8;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    #toast {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 6px 14px;
+      border-radius: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 20;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 680px) {
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+      }
+      .spec-card {
+        padding: 9px 12px;
+      }
+      .spec-card h1 {
+        font-size: 13px;
+      }
+      .spec-meta {
+        font-size: 10px;
+        gap: 6px;
+      }
+      .controls-hint {
+        display: none;
+      }
+      .control-dock {
+        bottom: 12px;
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .btn {
+        padding: 8px 11px;
+        font-size: 11px;
+      }
+      .divider {
+        display: none;
+      }
+      .callout-tag {
+        font-size: 9.5px;
+        padding: 3px 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <svg id="callout-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="callout-labels"></div>
+
+  <div class="hud-header">
+    <div class="spec-card">
+      <div id="status-row" class="spec-title-row">
+        <span class="status-dot"></span>
+        <h1>M67 Fragmentation Grenade — Low-Poly</h1>
+      </div>
+      <div class="spec-meta">
+        <span>TYPE: <b>HE FRAGMENTATION</b></span>
+        <span>DELAY: <b><span id="fuse-timer">4.0</span>s FUSE</b></span>
+        <span>STYLE: <b>FLAT LOW-POLY</b></span>
+        <span>STATE: <b id="state-label">SAFE / PINNED</b></span>
+      </div>
+    </div>
+
+    <div class="cam-presets" role="group" aria-label="Camera Presets">
+      <button class="cam-btn active" data-cam="overview">3/4 STUDIO</button>
+      <button class="cam-btn" data-cam="fuze">FUZE & PIN</button>
+      <button class="cam-btn" data-cam="side">PROFILE</button>
+      <button class="cam-btn" data-cam="top">TOP-DOWN</button>
+    </div>
+  </div>
+
+  <div id="toast">PIN PULLED — SPOON RELEASED — 4.0s DELAY</div>
+
+  <div class="controls-hint">DRAG TO ORBIT · SCROLL TO ZOOM · RIGHT-DRAG TO PAN · [SPACE] TO PULL PIN</div>
+
+  <div class="control-dock">
+    <button id="btn-prime" class="btn btn-prime" title="Pull Pin & Release Spoon (Spacebar)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="9"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="12" x2="15" y2="14"/>
+      </svg>
+      <span>PULL PIN</span>
+    </button>
+
+    <div class="divider"></div>
+
+    <button id="btn-explode" class="btn btn-explode" title="Explode / Assemble Components">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+        <line x1="12" y1="22.08" x2="12" y2="12"/>
+      </svg>
+      <span id="explode-label">DISASSEMBLE</span>
+    </button>
+
+    <button id="btn-reset" class="btn btn-reset" title="Reset Grenade">
+      <span>RESET</span>
+    </button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+
+    const FLOOR_Y = -0.18;
+
+    // =========================================================================
+    // 1. SCENE, RENDERER, CAMERA & STUDIO LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090b0e);
+    scene.fog = new THREE.FogExp2(0x090b0e, 0.42);
+
+    const camera = new THREE.PerspectiveCamera(
+      36,
+      window.innerWidth / window.innerHeight,
+      0.01,
+      20
+    );
+    camera.position.set(0.22, 0.14, 0.44);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 0.12;
+    controls.maxDistance = 1.4;
+    controls.target.set(0.0, 0.005, 0.0);
+    controls.update();
+
+    function createStudioEnvMap() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x07090c);
+
+      const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 0.28),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      strip.position.set(0, 1.8, 0.15);
+      strip.rotation.x = Math.PI / 2;
+      envScene.add(strip);
+
+      const coolCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.8, 0.8),
+        new THREE.MeshBasicMaterial({ color: 0x4b7bb5, side: THREE.DoubleSide })
+      );
+      coolCard.position.set(-0.3, 0.4, -1.8);
+      envScene.add(coolCard);
+
+      const warmCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 0.6),
+        new THREE.MeshBasicMaterial({ color: 0x5c4d3c, side: THREE.DoubleSide })
+      );
+      warmCard.position.set(1.0, -0.2, 1.7);
+      warmCard.rotation.y = Math.PI;
+      envScene.add(warmCard);
+
+      const rt = pmrem.fromScene(envScene, 0.03);
+      pmrem.dispose();
+      return rt.texture;
+    }
+    scene.environment = createStudioEnvMap();
+    scene.environmentIntensity = 0.85;
+
+    RectAreaLightUniformsLib.init();
+
+    const stripLight = new THREE.RectAreaLight(0xf8fafc, 6.5, 0.9, 0.1);
+    stripLight.position.set(0.0, 0.55, 0.05);
+    stripLight.lookAt(0, 0, 0);
+    scene.add(stripLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+    keyLight.position.set(0.18, 1.1, 0.45);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.1;
+    keyLight.shadow.camera.far = 2.5;
+    const d = 0.45;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.006;
+    scene.add(keyLight);
+
+    const rimLightCool = new THREE.DirectionalLight(0x7dd3fc, 1.65);
+    rimLightCool.position.set(-0.5, 0.35, -0.75);
+    scene.add(rimLightCool);
+
+    const rimLightWarm = new THREE.DirectionalLight(0xfde68a, 0.7);
+    rimLightWarm.position.set(0.65, -0.1, 0.65);
+    scene.add(rimLightWarm);
+
+    const hemiLight = new THREE.HemisphereLight(0x334155, 0x090b0e, 0.58);
+    scene.add(hemiLight);
+
+    // Low-poly studio floor
+    const floorGeo = new THREE.PlaneGeometry(6, 6, 10, 10).toNonIndexed();
+    floorGeo.computeVertexNormals();
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0c0e12,
+      roughness: 0.65,
+      metalness: 0.15,
+      flatShading: true
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = FLOOR_Y;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(1.6, 16, 0x1e293b, 0x131720);
+    gridHelper.position.y = FLOOR_Y + 0.0005;
+    scene.add(gridHelper);
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES (M67 STENCIL MARKINGS)
+    // =========================================================================
+    function createGrenadeStencilTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 512, 256);
+
+      // Yellow ordnance band & stenciled lettering
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, 62, 512, 16);
+
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      ctx.font = '700 34px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('FRAG HE M67', 256, 118);
+
+      ctx.font = '600 22px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+      ctx.fillText('COMP B · DELAY 4.0S', 256, 154);
+
+      ctx.font = '500 17px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.fillText('LOT 84-M67-09', 256, 186);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. LOW-POLY FLAT-SHADED MATERIALS & HELPER
+    // =========================================================================
+    function facetize(geo) {
+      const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
+      nonIdx.computeVertexNormals();
+      return nonIdx;
+    }
+
+    const MAT = {
+      oliveBody: new THREE.MeshStandardMaterial({
+        color: 0x3b4832,
+        roughness: 0.56,
+        metalness: 0.42,
+        flatShading: true
+      }),
+      fuzeMetal: new THREE.MeshStandardMaterial({
+        color: 0x262b33,
+        roughness: 0.30,
+        metalness: 0.88,
+        flatShading: true
+      }),
+      spoonSteel: new THREE.MeshStandardMaterial({
+        color: 0x373d47,
+        roughness: 0.34,
+        metalness: 0.85,
+        flatShading: true
+      }),
+      pinSteel: new THREE.MeshStandardMaterial({
+        color: 0x8b95a5,
+        roughness: 0.22,
+        metalness: 0.94,
+        flatShading: true
+      }),
+      explosiveCore: new THREE.MeshStandardMaterial({
+        color: 0xb48a28,
+        roughness: 0.68,
+        metalness: 0.08,
+        flatShading: true
+      }),
+      detonatorCopper: new THREE.MeshStandardMaterial({
+        color: 0xb8653b,
+        roughness: 0.28,
+        metalness: 0.88,
+        flatShading: true
+      }),
+      sparkGlow: new THREE.MeshBasicMaterial({
+        color: 0xffb703
+      })
+    };
+
+    function enableShadows(obj) {
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL LOW-POLY M67 GRENADE (6 SUB-ASSEMBLIES)
+    // =========================================================================
+    const grenadeRoot = new THREE.Group();
+    scene.add(grenadeRoot);
+
+    const parts = {};
+    function registerPart(key, label, assembledPos, explodedPos, anchorOffset = new THREE.Vector3()) {
+      const group = new THREE.Group();
+      group.position.copy(assembledPos);
+      grenadeRoot.add(group);
+      parts[key] = {
+        key,
+        label,
+        group,
+        assembledPos: assembledPos.clone(),
+        explodedPos: explodedPos.clone(),
+        anchorOffset: anchorOffset.clone()
+      };
+      return group;
+    }
+
+    // 1. Low-Poly Spherical Fragmentation Shell (Icosphere detail 1 = 80 crisp triangles)
+    const shellGroup = registerPart(
+      'shell',
+      '01 // M67 FRAG SHELL',
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, -0.02, 0),
+      new THREE.Vector3(0, -0.005, 0.036)
+    );
+
+    const shellGeo = facetize(new THREE.IcosahedronGeometry(0.042, 1));
+    const shellMesh = new THREE.Mesh(shellGeo, MAT.oliveBody);
+    shellMesh.scale.set(1, 0.96, 1);
+    shellGroup.add(shellMesh);
+
+    // Top fuze well collar ring
+    const fuzeCollar = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.014, 0.015, 0.012, 8)),
+      MAT.oliveBody
+    );
+    fuzeCollar.position.set(0, 0.039, 0);
+    shellGroup.add(fuzeCollar);
+
+    // Stencil marking decal on front-facing facet
+    const stencilDecal = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.044, 0.022),
+      new THREE.MeshBasicMaterial({
+        map: createGrenadeStencilTexture(),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    stencilDecal.position.set(0, -0.004, 0.0405);
+    shellGroup.add(stencilDecal);
+
+    // 2. Composition B High-Explosive Charge & Blasting Cap
+    const coreGroup = registerPart(
+      'core',
+      '02 // COMP-B CHARGE & CAP',
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, -0.095, 0),
+      new THREE.Vector3(0, -0.015, 0.024)
+    );
+
+    const coreMesh = new THREE.Mesh(
+      facetize(new THREE.IcosahedronGeometry(0.028, 1)),
+      MAT.explosiveCore
+    );
+    coreGroup.add(coreMesh);
+
+    const blastingCap = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0042, 0.0042, 0.026, 6)),
+      MAT.detonatorCopper
+    );
+    blastingCap.position.set(0, 0.028, 0);
+    coreGroup.add(blastingCap);
+
+    // 3. M213 Pyrotechnic Delay Fuze Assembly
+    const fuzeGroup = registerPart(
+      'fuze',
+      '03 // M213 DELAY FUZE',
+      new THREE.Vector3(0, 0.046, 0),
+      new THREE.Vector3(0, 0.125, 0),
+      new THREE.Vector3(0, 0.014, 0.01)
+    );
+
+    const fuzeHead = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.011, 0.012, 0.018, 6)),
+      MAT.fuzeMetal
+    );
+    fuzeHead.position.set(0, 0.009, 0);
+    fuzeGroup.add(fuzeHead);
+
+    const fuzeTopCap = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.007, 0.008, 0.008, 6)),
+      MAT.fuzeMetal
+    );
+    fuzeTopCap.position.set(0, 0.021, 0);
+    fuzeGroup.add(fuzeTopCap);
+
+    const strikerBoss = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.012, 0.010, 0.016)),
+      MAT.fuzeMetal
+    );
+    strikerBoss.position.set(0, 0.011, 0.011);
+    fuzeGroup.add(strikerBoss);
+
+    // 4. Hinged Safety Lever (Spoon)
+    const spoonGroup = registerPart(
+      'spoon',
+      '04 // SAFETY LEVER (SPOON)',
+      new THREE.Vector3(0, 0.056, 0.016),
+      new THREE.Vector3(0.095, 0.065, 0.055),
+      new THREE.Vector3(0, -0.025, 0.005)
+    );
+
+    const spoonPivot = new THREE.Group();
+    spoonGroup.add(spoonPivot);
+
+    const spoonUpper = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.015, 0.026, 0.004)),
+      MAT.spoonSteel
+    );
+    spoonUpper.position.set(0, -0.011, 0.002);
+    spoonUpper.rotation.x = 0.14;
+    spoonPivot.add(spoonUpper);
+
+    const spoonLower = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.017, 0.056, 0.004)),
+      MAT.spoonSteel
+    );
+    spoonLower.position.set(0, -0.048, -0.002);
+    spoonLower.rotation.x = -0.16;
+    spoonPivot.add(spoonLower);
+
+    // 5. Split Cotter Pin & Retaining Clip
+    const pinGroup = registerPart(
+      'pin',
+      '05 // COTTER SAFETY PIN',
+      new THREE.Vector3(0, 0.057, 0.021),
+      new THREE.Vector3(-0.085, 0.115, 0.065),
+      new THREE.Vector3(0, 0.006, 0.008)
+    );
+
+    const cotterShank = new THREE.Mesh(
+      facetize(new THREE.CylinderGeometry(0.0016, 0.0016, 0.028, 5)),
+      MAT.pinSteel
+    );
+    cotterShank.rotation.x = Math.PI / 2;
+    cotterShank.position.set(0, 0, -0.008);
+    pinGroup.add(cotterShank);
+
+    const cotterHead = new THREE.Mesh(
+      facetize(new THREE.BoxGeometry(0.008, 0.007, 0.005)),
+      MAT.pinSteel
+    );
+    cotterHead.position.set(0, 0, 0.006);
+    pinGroup.add(cotterHead);
+
+    // 6. Pull Ring
+    const ringGroup = registerPart(
+      'ring',
+      '06 // STEEL PULL RING',
+      new THREE.Vector3(0, 0.057, 0.035),
+      new THREE.Vector3(-0.145, 0.135, 0.085),
+      new THREE.Vector3(0, 0.012, 0.006)
+    );
+
+    const pullRing = new THREE.Mesh(
+      facetize(new THREE.TorusGeometry(0.0135, 0.0018, 5, 8)),
+      MAT.pinSteel
+    );
+    pullRing.position.set(0, 0.004, 0.008);
+    ringGroup.add(pullRing);
+
+    enableShadows(grenadeRoot);
+
+    // =========================================================================
+    // 5. FUSE SPARK, FRAGMENTATION SHRAPNEL & DETONATION BURST
+    // =========================================================================
+    const sparkMesh = new THREE.Mesh(
+      facetize(new THREE.OctahedronGeometry(0.0065, 0)),
+      MAT.sparkGlow
+    );
+    sparkMesh.position.set(0, 0.072, 0);
+    sparkMesh.visible = false;
+    grenadeRoot.add(sparkMesh);
+
+    const blastLight = new THREE.PointLight(0xff8c1a, 0, 2.2, 1.8);
+    blastLight.position.set(0, 0.02, 0.02);
+    scene.add(blastLight);
+
+    const shrapnelList = [];
+    const shardGeo = facetize(new THREE.TetrahedronGeometry(0.0085, 0));
+
+    function triggerDetonation() {
+      grenadeRoot.visible = false;
+      blastLight.intensity = 18.0;
+      playExplosionAudio();
+
+      // Spawn outward low-poly fragmentation shards
+      for (let i = 0; i < 36; i++) {
+        const shard = new THREE.Mesh(shardGeo, i % 3 === 0 ? MAT.fuzeMetal : MAT.oliveBody);
+        shard.position.set(0, 0, 0);
+        const dir = new THREE.Vector3(
+          Math.random() - 0.5,
+          Math.random() * 0.85 + 0.05,
+          Math.random() - 0.5
+        ).normalize();
+        const speed = 1.1 + Math.random() * 2.2;
+        scene.add(shard);
+        shrapnelList.push({
+          mesh: shard,
+          vel: dir.multiplyScalar(speed),
+          angVel: new THREE.Vector3(
+            (Math.random() - 0.5) * 35,
+            (Math.random() - 0.5) * 35,
+            (Math.random() - 0.5) * 35
+          ),
+          age: 0
+        });
+      }
+
+      document.getElementById('state-label').textContent = 'DETONATED';
+      document.getElementById('fuse-timer').textContent = '0.0';
+      showToast('DETONATION — CLICK RESET TO RE-ARM');
+    }
+
+    // =========================================================================
+    // 6. WEB AUDIO API PROCEDURAL FUSE & DETONATION SYNTHESIZER
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playPinPullAudio() {
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1400, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.07);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } catch (e) {}
+    }
+
+    function playExplosionAudio() {
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+
+        const bufferSize = Math.floor(ctx.sampleRate * 0.85);
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.pow(1 - i / bufferSize, 1.9);
+          output[i] = (Math.random() * 2 - 1) * env;
+        }
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.setValueAtTime(980, now);
+        lowpass.frequency.exponentialRampToValueAtTime(95, now + 0.75);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(1.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+
+        noise.connect(lowpass);
+        lowpass.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+
+        const subOsc = ctx.createOscillator();
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(115, now);
+        subOsc.frequency.exponentialRampToValueAtTime(26, now + 0.45);
+
+        const subGain = ctx.createGain();
+        subGain.gain.setValueAtTime(1.2, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+        subOsc.connect(subGain);
+        subGain.connect(ctx.destination);
+        subOsc.start(now);
+        subOsc.stop(now + 0.5);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE CONTROLS, FUSE TIMER & CAMERA PRESETS
+    // =========================================================================
+    let isExploded = false;
+    let explodeProgress = 0;
+    let isArmed = false;
+    let isDetonated = false;
+    let fuseRemaining = 4.0;
+    let pinPullProgress = 0;
+    let spoonReleaseAngle = 0;
+    let camTween = null;
+
+    const CAMERA_PRESETS = {
+      overview: {
+        pos: new THREE.Vector3(0.22, 0.14, 0.44),
+        target: new THREE.Vector3(0.0, 0.005, 0.0)
+      },
+      fuze: {
+        pos: new THREE.Vector3(0.08, 0.11, 0.19),
+        target: new THREE.Vector3(0.0, 0.052, 0.015)
+      },
+      side: {
+        pos: new THREE.Vector3(0.32, 0.04, 0.02),
+        target: new THREE.Vector3(0.0, 0.01, 0.0)
+      },
+      top: {
+        pos: new THREE.Vector3(0.0, 0.34, 0.04),
+        target: new THREE.Vector3(0.0, 0.01, 0.0)
+      }
+    };
+
+    const toastEl = document.getElementById('toast');
+    let toastTimeout = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function pullPin() {
+      if (isDetonated) {
+        showToast('ALREADY DETONATED — CLICK RESET');
+        return;
+      }
+      if (isExploded) {
+        showToast('ASSEMBLE GRENADE BEFORE PULLING PIN');
+        return;
+      }
+      if (isArmed) {
+        showToast('FUSE ALREADY BURNING!');
+        return;
+      }
+
+      isArmed = true;
+      fuseRemaining = 4.0;
+      playPinPullAudio();
+      document.getElementById('status-row').classList.add('armed');
+      document.getElementById('state-label').textContent = 'ARMED / BURNING';
+      showToast('PIN PULLED — SPOON RELEASED — 4.0s DELAY');
+    }
+
+    function resetGrenade() {
+      isArmed = false;
+      isDetonated = false;
+      fuseRemaining = 4.0;
+      pinPullProgress = 0;
+      spoonReleaseAngle = 0;
+      sparkMesh.visible = false;
+      blastLight.intensity = 0;
+      grenadeRoot.visible = true;
+      spoonPivot.rotation.x = 0;
+
+      for (let i = shrapnelList.length - 1; i >= 0; i--) {
+        scene.remove(shrapnelList[i].mesh);
+      }
+      shrapnelList.length = 0;
+
+      document.getElementById('status-row').classList.remove('armed');
+      document.getElementById('state-label').textContent = 'SAFE / PINNED';
+      document.getElementById('fuse-timer').textContent = '4.0';
+      showToast('M67 RESET TO SAFE STATE');
+    }
+
+    document.getElementById('btn-prime').addEventListener('click', pullPin);
+    document.getElementById('btn-reset').addEventListener('click', resetGrenade);
+
+    const btnExplode = document.getElementById('btn-explode');
+    const explodeLabel = document.getElementById('explode-label');
+    btnExplode.addEventListener('click', () => {
+      if (isDetonated) resetGrenade();
+      isExploded = !isExploded;
+      btnExplode.classList.toggle('active', isExploded);
+      explodeLabel.textContent = isExploded ? 'ASSEMBLE' : 'DISASSEMBLE';
+
+      if (isExploded) {
+        camTween = {
+          pos: new THREE.Vector3(0.28, 0.16, 0.56),
+          target: new THREE.Vector3(0.0, 0.01, 0.0)
+        };
+      } else {
+        camTween = {
+          pos: CAMERA_PRESETS.overview.pos.clone(),
+          target: CAMERA_PRESETS.overview.target.clone()
+        };
+      }
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const preset = CAMERA_PRESETS[btn.dataset.cam];
+        if (preset) {
+          camTween = {
+            pos: preset.pos.clone(),
+            target: preset.target.clone()
+          };
+        }
+      });
+    });
+
+    controls.addEventListener('start', () => {
+      camTween = null;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        pullPin();
+      } else if (e.code === 'KeyE') {
+        btnExplode.click();
+      } else if (e.code === 'KeyR') {
+        resetGrenade();
+      }
+    });
+
+    // =========================================================================
+    // 8. SVG LEADER LINES FOR EXPLODED VIEW
+    // =========================================================================
+    const calloutSvg = document.getElementById('callout-svg');
+    const calloutLabelsContainer = document.getElementById('callout-labels');
+    const calloutElements = {};
+
+    const CALLOUT_OFFSETS = {
+      shell: { dx: 120, dy: 28 },
+      core: { dx: 125, dy: 56 },
+      fuze: { dx: 120, dy: -42 },
+      spoon: { dx: 125, dy: 0 },
+      pin: { dx: -125, dy: -22 },
+      ring: { dx: -130, dy: -52 }
+    };
+
+    Object.values(parts).forEach((part) => {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', 'rgba(56, 189, 248, 0.58)');
+      line.setAttribute('stroke-width', '1.25');
+      calloutSvg.appendChild(line);
+
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '3.2');
+      dot.setAttribute('fill', '#38bdf8');
+      calloutSvg.appendChild(dot);
+
+      const tag = document.createElement('div');
+      tag.className = 'callout-tag';
+      const [num, name] = part.label.split(' // ');
+      tag.innerHTML = `<span class="idx">${num}</span><span>${name}</span>`;
+      calloutLabelsContainer.appendChild(tag);
+
+      calloutElements[part.key] = { line, dot, tag };
+    });
+
+    const tempVec = new THREE.Vector3();
+    function updateCallouts() {
+      const visible = explodeProgress > 0.35 && !isDetonated;
+      const opacity = visible ? Math.min(1, (explodeProgress - 0.35) / 0.45) : 0;
+
+      calloutSvg.style.opacity = opacity.toFixed(2);
+      calloutLabelsContainer.style.opacity = opacity.toFixed(2);
+
+      if (!visible) return;
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const scaleFactor = w < 680 ? 0.65 : 1.0;
+
+      Object.values(parts).forEach((part) => {
+        const ui = calloutElements[part.key];
+        tempVec.copy(part.anchorOffset);
+        part.group.localToWorld(tempVec);
+        tempVec.project(camera);
+
+        if (tempVec.z > 1) {
+          ui.tag.style.display = 'none';
+          ui.line.style.display = 'none';
+          ui.dot.style.display = 'none';
+          return;
+        }
+
+        ui.tag.style.display = 'flex';
+        ui.line.style.display = 'block';
+        ui.dot.style.display = 'block';
+
+        const sx = (tempVec.x * 0.5 + 0.5) * w;
+        const sy = (-tempVec.y * 0.5 + 0.5) * h;
+
+        const off = CALLOUT_OFFSETS[part.key];
+        const lx = Math.max(82, Math.min(w - 82, sx + off.dx * scaleFactor));
+        const ly = Math.max(78, Math.min(h - 90, sy + off.dy * scaleFactor));
+        const elbowX = sx + (lx - sx) * 0.55;
+
+        ui.dot.setAttribute('cx', sx.toFixed(1));
+        ui.dot.setAttribute('cy', sy.toFixed(1));
+        ui.line.setAttribute(
+          'points',
+          `${sx.toFixed(1)},${sy.toFixed(1)} ${elbowX.toFixed(1)},${ly.toFixed(1)} ${lx.toFixed(1)},${ly.toFixed(1)}`
+        );
+
+        ui.tag.style.left = `${lx.toFixed(1)}px`;
+        ui.tag.style.top = `${ly.toFixed(1)}px`;
+      });
+    }
+
+    // =========================================================================
+    // 9. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      const targetExplode = isExploded ? 1 : 0;
+      explodeProgress = THREE.MathUtils.lerp(
+        explodeProgress,
+        targetExplode,
+        1 - Math.exp(-7.5 * dt)
+      );
+      const easedExplode = explodeProgress * explodeProgress * (3 - 2 * explodeProgress);
+
+      Object.values(parts).forEach((part) => {
+        part.group.position.lerpVectors(part.assembledPos, part.explodedPos, easedExplode);
+      });
+
+      if (isArmed && !isDetonated) {
+        pinPullProgress = Math.min(1, pinPullProgress + dt * 6.5);
+        spoonReleaseAngle = THREE.MathUtils.lerp(spoonReleaseAngle, 1.15, 1 - Math.exp(-16 * dt));
+        spoonPivot.rotation.x = spoonReleaseAngle;
+
+        // Pull pin & ring outward along +Z
+        parts.pin.group.position.z = 0.021 + pinPullProgress * 0.14;
+        parts.pin.group.position.y = 0.057 + pinPullProgress * 0.03;
+        parts.ring.group.position.z = 0.035 + pinPullProgress * 0.16;
+        parts.ring.group.position.y = 0.057 + pinPullProgress * 0.04;
+
+        sparkMesh.visible = true;
+        sparkMesh.rotation.x += 28 * dt;
+        sparkMesh.rotation.y += 32 * dt;
+        const s = 0.75 + Math.random() * 0.65;
+        sparkMesh.scale.set(s, s, s);
+
+        fuseRemaining = Math.max(0, fuseRemaining - dt);
+        document.getElementById('fuse-timer').textContent = fuseRemaining.toFixed(1);
+
+        if (fuseRemaining <= 0) {
+          isDetonated = true;
+          triggerDetonation();
+        }
+      }
+
+      if (blastLight.intensity > 0) {
+        blastLight.intensity = Math.max(0, blastLight.intensity - dt * 42);
+      }
+
+      for (let i = shrapnelList.length - 1; i >= 0; i--) {
+        const p = shrapnelList[i];
+        p.age += dt;
+        p.vel.y -= 9.81 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.rotation.x += p.angVel.x * dt;
+        p.mesh.rotation.y += p.angVel.y * dt;
+        p.mesh.rotation.z += p.angVel.z * dt;
+
+        const floorY = FLOOR_Y + 0.006;
+        if (p.mesh.position.y <= floorY) {
+          p.mesh.position.y = floorY;
+          p.vel.y = Math.abs(p.vel.y) * 0.35;
+          p.vel.x *= 0.65;
+          p.vel.z *= 0.65;
+        }
+
+        if (p.age > 4.0) {
+          scene.remove(p.mesh);
+          shrapnelList.splice(i, 1);
+        }
+      }
+
+      if (camTween) {
+        camera.position.lerp(camTween.pos, 1 - Math.exp(-6.5 * dt));
+        controls.target.lerp(camTween.target, 1 - Math.exp(-6.5 * dt));
+        if (
+          camera.position.distanceTo(camTween.pos) < 0.002 &&
+          controls.target.distanceTo(camTween.target) < 0.002
+        ) {
+          camTween = null;
+        }
+      }
+
+      controls.update();
+      updateCallouts();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      animate();
+    };
+  </script>
+</body>
+</html>
